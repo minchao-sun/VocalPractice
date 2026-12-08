@@ -8,12 +8,12 @@
     <title>声乐练习 · VocalPractice</title>
     <meta
       name="description"
-      content="在浏览器里练习八度琶音：选择和弦与琶音、点击琴键移调，跟着钢琴音色逐音演唱。无需安装。"
+      content="在浏览器里练习八度琶音与短琶音：选择和弦与琶音、点击琴键移调，跟着钢琴音色逐音演唱。无需安装。"
     />
     <meta property="og:title" content="声乐练习 · VocalPractice" />
     <meta
       property="og:description"
-      content="在浏览器里练习八度琶音：选择和弦与琶音、点击琴键移调，跟着钢琴音色逐音演唱。"
+      content="在浏览器里练习八度琶音与短琶音：选择和弦与琶音、点击琴键移调，跟着钢琴音色逐音演唱。"
     />
     <meta property="og:type" content="website" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
@@ -48,8 +48,8 @@
           </div>
           <div class="hero-badge" aria-hidden="true">
             <span>Pattern</span>
-            <strong>1 · 3 · 5 · 8</strong>
-            <small>octave arpeggio</small>
+            <strong id="pattern-label">1 · 3 · 5 · 8</strong>
+            <small id="pattern-name">octave arpeggio</small>
           </div>
         </section>
 
@@ -79,7 +79,7 @@
           <div class="stage">
             <div class="stage-head">
               <span class="label">当前音</span>
-              <span id="step-label" class="step-pill">第 1 / 10 音</span>
+              <span id="step-label" class="step-pill">第 1 音</span>
             </div>
             <div class="note-line">
               <strong id="current-note" class="current-note">C3</strong>
@@ -121,9 +121,9 @@
             <div class="sequence-head">
               <div class="sequence-title">
                 <span class="label">音序</span>
-                <span id="sequence-summary">第 1 / 10 音 · C3</span>
+                <span id="sequence-summary">准备中</span>
               </div>
-              <span id="sequence-meta" class="sequence-meta">共 10 个音</span>
+              <span id="sequence-meta" class="sequence-meta">—</span>
             </div>
             <div
               id="sequence"
@@ -140,7 +140,7 @@
               <h2>虚拟键盘</h2>
             </div>
             <p class="keyboard-hint">
-              点击 C2–C6 任意琴键选择起始音；琴键可左右滑动，播放时会同步高亮。
+              点击 C2–C6 选择起始音；更高音仅试听；键盘可用方向键移动。
             </p>
           </div>
           <div id="keyboard" class="keyboard" aria-label="钢琴键盘"></div>

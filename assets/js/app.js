@@ -43,6 +43,8 @@ const elements = {
   exerciseSelect: document.getElementById("exercise-select"),
   topRepeatSelect: document.getElementById("top-repeat-select"),
   startNoteLabel: document.getElementById("start-note-label"),
+  patternLabel: document.getElementById("pattern-label"),
+  patternName: document.getElementById("pattern-name"),
   currentNote: document.getElementById("current-note"),
   currentFrequency: document.getElementById("current-frequency"),
   stepLabel: document.getElementById("step-label"),
@@ -163,6 +165,8 @@ function render() {
     exercise.topRepeats > 1
       ? `${exercise.exercise.description}（最高音重复 ${exercise.topRepeats} 次）`
       : exercise.exercise.description;
+  elements.patternLabel.textContent = exercise.exercise.patternLabel;
+  elements.patternName.textContent = exercise.exercise.patternHint;
 
   renderSequence(exercise);
   renderKeyboard(exercise);
@@ -237,6 +241,7 @@ function buildKeyboard(lowMidi, highMidi) {
     button.className = "key white";
     button.dataset.midi = String(note.midi);
     button.title = note.name;
+    button.tabIndex = -1;
     button.setAttribute("aria-label", `钢琴键 ${note.name}`);
     button.addEventListener("click", () => handleKeyClick(note.midi));
 
@@ -264,6 +269,7 @@ function buildKeyboard(lowMidi, highMidi) {
     button.className = "key black";
     button.dataset.midi = String(note.midi);
     button.title = note.name;
+    button.tabIndex = -1;
     button.setAttribute("aria-label", `钢琴键 ${note.name}`);
     button.style.left = `${((previousWhiteIndex + 1) / whiteNotes.length) * 100}%`;
     button.addEventListener("click", () => handleKeyClick(note.midi));
@@ -275,11 +281,45 @@ function updateKeyboardClasses(exercise = state.exercise) {
   if (!exercise) {
     return;
   }
+  const [startLow, startHigh] = exerciseStartBounds(exercise.exercise);
+  let hasTabStop = false;
   for (const button of elements.keyboard.querySelectorAll(".key")) {
     const midi = Number(button.dataset.midi);
-    button.classList.toggle("start-note", midi === exercise.startMidi);
-    button.classList.toggle("current", midi === exercise.current.midi);
-    button.classList.toggle("pressed", state.pressedMidis.has(midi));
+    const isStart = midi === exercise.startMidi;
+    const isCurrent = midi === exercise.current.midi;
+    const isPressed = state.pressedMidis.has(midi);
+    const previewOnly = midi < startLow || midi > startHigh;
+    button.classList.toggle("start-note", isStart);
+    button.classList.toggle("current", isCurrent);
+    button.classList.toggle("pressed", isPressed);
+    button.classList.toggle("preview-only", previewOnly);
+    button.setAttribute("aria-pressed", String(isStart || isCurrent || isPressed));
+
+    const suffix = [
+      isStart ? "起始音" : "",
+      isCurrent ? "当前音" : "",
+      isPressed ? "正在播放" : "",
+      previewOnly ? "仅试听" : "",
+    ]
+      .filter(Boolean)
+      .join("，");
+    button.setAttribute(
+      "aria-label",
+      `钢琴键 ${midiToNoteName(midi)}${suffix ? `，${suffix}` : ""}`,
+    );
+
+    if (isStart) {
+      button.tabIndex = 0;
+      hasTabStop = true;
+    } else {
+      button.tabIndex = -1;
+    }
+  }
+  if (!hasTabStop) {
+    const firstKey = elements.keyboard.querySelector(".key");
+    if (firstKey) {
+      firstKey.tabIndex = 0;
+    }
   }
 }
 
@@ -302,9 +342,12 @@ function maybeScrollKeyboardToStart(midi) {
       keyRect.left -
       keyboardRect.left -
       (keyboardRect.width - keyRect.width) / 2;
+    const reduceMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     elements.keyboard.scrollTo({
       left: Math.max(0, elements.keyboard.scrollLeft + delta),
-      behavior: "smooth",
+      behavior: reduceMotion ? "auto" : "smooth",
     });
   });
 }
@@ -318,6 +361,8 @@ function setAudioStatus(status, text) {
   state.audioStatus = status;
   elements.audioStatus.dataset.state = status;
   elements.audioStatusText.textContent = text;
+  elements.audioStatus.setAttribute("aria-disabled", String(status !== "error"));
+  elements.audioStatus.tabIndex = status === "error" ? 0 : -1;
 }
 
 async function loadAudio() {
@@ -480,7 +525,8 @@ async function playFull() {
     token,
   );
 
-  const arpeggioStart = chordStart + PLAYBACK.arpeggioStartDelayMs / 1000;
+  const arpeggioStart =
+    chordStart + (PLAYBACK.chordHoldMs + PLAYBACK.chordGapMs) / 1000;
   exercise.notes.forEach((note, index) => {
     const when =
       arpeggioStart + (index * PLAYBACK.noteIntervalMs) / 1000;
@@ -594,7 +640,46 @@ async function handleKeyClick(midi) {
   await playSingle(buildNote(midi), { volume: 0.8, statusMessage: warning });
 }
 
+function handleKeyboardNavigation(event) {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+    return;
+  }
+  const keys = Array.from(elements.keyboard.querySelectorAll(".key")).sort(
+    (left, right) => Number(left.dataset.midi) - Number(right.dataset.midi),
+  );
+  if (!keys.length) {
+    return;
+  }
+  const index = keys.indexOf(document.activeElement);
+  const from = index === -1 ? 0 : index;
+  let next = from;
+  if (event.key === "ArrowLeft") {
+    next = Math.max(0, from - 1);
+  } else if (event.key === "ArrowRight") {
+    next = Math.min(keys.length - 1, from + 1);
+  } else if (event.key === "Home") {
+    next = 0;
+  } else if (event.key === "End") {
+    next = keys.length - 1;
+  }
+  event.preventDefault();
+  keys[next].focus();
+}
+
+function handleKeyboardFocus(event) {
+  const key = event.target.closest(".key");
+  if (!key) {
+    return;
+  }
+  for (const other of elements.keyboard.querySelectorAll(".key")) {
+    other.tabIndex = other === key ? 0 : -1;
+  }
+}
+
 function bindEvents() {
+  elements.keyboard.addEventListener("keydown", handleKeyboardNavigation);
+  elements.keyboard.addEventListener("focusin", handleKeyboardFocus);
+
   elements.exerciseSelect.addEventListener("change", () => {
     handleExerciseChange().catch((error) => {
       setMessage(`切换练习失败：${error.message}`, "error");

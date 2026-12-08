@@ -6,6 +6,9 @@ import test from "node:test";
 
 import { buildNote, midiToFrequency, midiToNoteName } from "../assets/js/music.js";
 import {
+  DEFAULT_EXERCISE_ID,
+  DEFAULT_START_MIDI,
+  DEFAULT_TOP_REPEATS,
   EXERCISES,
   buildExerciseState,
   clampStartMidi,
@@ -16,6 +19,20 @@ import {
 } from "../assets/js/exercises.js";
 
 const repoRoot = path.dirname(fileURLToPath(new URL("../package.json", import.meta.url)));
+
+test("the personal default is the octave arpeggio with four top repeats", () => {
+  assert.equal(DEFAULT_EXERCISE_ID, "octave_arpeggio");
+  assert.equal(DEFAULT_START_MIDI, 48);
+  assert.equal(DEFAULT_TOP_REPEATS, 4);
+
+  const built = buildExerciseState({
+    exerciseId: DEFAULT_EXERCISE_ID,
+    startMidi: DEFAULT_START_MIDI,
+    topRepeats: DEFAULT_TOP_REPEATS,
+  });
+  assert.equal(built.total, 10);
+  assert.equal(built.current.name, "C3");
+});
 
 test("note names and frequencies match the desktop app", () => {
   assert.equal(midiToNoteName(21), "A0");

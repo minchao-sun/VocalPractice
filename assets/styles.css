@@ -542,13 +542,13 @@ select:disabled {
 
 .btn.primary {
   border-color: transparent;
-  background: linear-gradient(135deg, var(--indigo), #5b7cf5 58%, var(--teal-deep) 140%);
+  background: linear-gradient(135deg, #3f52d6, var(--indigo) 58%, var(--teal-deep) 140%);
   color: #ffffff;
   box-shadow: 0 10px 24px rgba(79, 99, 232, 0.24);
 }
 
 .btn.primary:hover {
-  background: linear-gradient(135deg, #4357dc, #5474ec 58%, #0c9a94 140%);
+  background: linear-gradient(135deg, #3444b5, #4357dc 58%, #0b7f7a 140%);
   box-shadow: 0 12px 28px rgba(79, 99, 232, 0.3);
 }
 
@@ -665,7 +665,7 @@ select:disabled {
 
 .sequence-note.active {
   border-color: transparent;
-  background: linear-gradient(135deg, var(--indigo), #5f7cf7 58%, var(--teal-deep) 140%);
+  background: linear-gradient(135deg, #3444b5, var(--indigo) 62%, var(--teal-deep) 140%);
   color: #ffffff;
   box-shadow: 0 9px 20px rgba(79, 99, 232, 0.24);
   transform: translateY(-2px);
@@ -814,6 +814,19 @@ select:disabled {
 .key.current {
   outline: 2px solid var(--indigo);
   outline-offset: -2px;
+}
+
+.key.preview-only {
+  opacity: 0.52;
+}
+
+.key.preview-only:hover,
+.key.preview-only:focus-visible {
+  opacity: 0.8;
+}
+
+.key.preview-only.pressed {
+  opacity: 1;
 }
 
 .key.start-note::after {
@@ -1042,6 +1055,17 @@ select:disabled {
   .audio-status {
     padding: 7px 12px;
     font-size: 0.74rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .keyboard {
+    --white-key-width: 32px;
+    --black-key-width: calc(var(--white-key-width) * 0.66);
+  }
+
+  .btn {
+    min-height: 48px;
   }
 }
 

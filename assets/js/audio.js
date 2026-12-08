@@ -1,4 +1,6 @@
 const SAMPLE_BASE_URL = "vendor/piano-notes";
+const FETCH_TIMEOUT_MS = 20000;
+const DECODE_TIMEOUT_MS = 8000;
 
 function base64ToArrayBuffer(base64) {
   const binary = window.atob(base64);
@@ -9,22 +11,28 @@ function base64ToArrayBuffer(base64) {
   return bytes.buffer;
 }
 
-function decodeAudioData(context, arrayBuffer) {
+function decodeAudioData(context, arrayBuffer, timeoutMs = DECODE_TIMEOUT_MS) {
   return new Promise((resolve, reject) => {
     // The callback form keeps older Safari versions happy.
     let settled = false;
-    const done = (buffer) => {
+    const timerId = window.setTimeout(() => {
       if (!settled) {
         settled = true;
-        resolve(buffer);
+        reject(new Error("音频解码超时"));
       }
-    };
-    const fail = (error) => {
-      if (!settled) {
-        settled = true;
-        reject(error instanceof Error ? error : new Error(String(error)));
+    }, timeoutMs);
+    const finish = (callback) => (value) => {
+      if (settled) {
+        return;
       }
+      settled = true;
+      window.clearTimeout(timerId);
+      callback(value);
     };
+    const done = finish(resolve);
+    const fail = finish((error) => {
+      reject(error instanceof Error ? error : new Error(String(error)));
+    });
     try {
       const maybePromise = context.decodeAudioData(arrayBuffer, done, fail);
       if (maybePromise && typeof maybePromise.then === "function") {
@@ -93,11 +101,24 @@ export class PianoAudio {
     }
 
     const promise = (async () => {
+      const controller = new AbortController();
+      const timerId = window.setTimeout(
+        () => controller.abort(),
+        FETCH_TIMEOUT_MS,
+      );
       let response;
       try {
-        response = await fetch(`${this.baseUrl}/audio_${duration}.json`);
-      } catch (_error) {
-        throw new Error("网络连接失败，无法加载钢琴采样");
+        response = await fetch(`${this.baseUrl}/audio_${duration}.json`, {
+          signal: controller.signal,
+        });
+      } catch (error) {
+        throw new Error(
+          error && error.name === "AbortError"
+            ? "钢琴采样加载超时"
+            : "网络连接失败，无法加载钢琴采样",
+        );
+      } finally {
+        window.clearTimeout(timerId);
       }
       if (!response.ok) {
         throw new Error(`无法加载钢琴采样（HTTP ${response.status}）`);

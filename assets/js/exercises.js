@@ -2,6 +2,9 @@ import { buildNote, clamp, PIANO_MAX_MIDI, PIANO_MIN_MIDI } from "./music.js";
 
 export const DEFAULT_EXERCISE_ID = "octave_arpeggio";
 export const DEFAULT_START_MIDI = 48; // C3, matching the desktop app's default.
+// The desktop app defaults to one top-note repeat, but its saved preference in
+// this project is the octave arpeggio with the top note repeated four times.
+// Starting there makes the web page match the usual desktop session.
 export const DEFAULT_TOP_REPEATS = 4;
 export const MAX_TOP_NOTE_REPEATS = 4;
 
@@ -18,7 +21,6 @@ export const PLAYBACK = Object.freeze({
   chordSampleDurationMs: 1000,
   chordHoldMs: 1000,
   chordGapMs: 200,
-  arpeggioStartDelayMs: 1200,
   leadSeconds: 0.08,
 });
 
@@ -27,6 +29,8 @@ export const EXERCISES = Object.freeze([
     id: "octave_arpeggio",
     name: "八度琶音",
     description: "从起始音开始的主和弦琶音，上行再下行：1-3-5-8-5-3-1。",
+    patternLabel: "1 · 3 · 5 · 8",
+    patternHint: "octave arpeggio",
     intervals: Object.freeze([0, 4, 7, 12, 7, 4, 0]),
     chordNoteCount: 3,
     topNoteRepeatOptions: Object.freeze([1, 4]),
@@ -35,6 +39,8 @@ export const EXERCISES = Object.freeze([
     id: "short_arpeggio",
     name: "短琶音",
     description: "从起始音开始的主和弦短琶音：1-3-5-3-1。",
+    patternLabel: "1 · 3 · 5",
+    patternHint: "short arpeggio",
     intervals: Object.freeze([0, 4, 7, 4, 0]),
     chordNoteCount: 3,
     topNoteRepeatOptions: Object.freeze([1]),
