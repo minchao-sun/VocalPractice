@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>VocalPractice browser selftest</title>
+    <style>
+      body { font: 14px/1.5 ui-monospace, monospace; padding: 24px; }
+      pre { white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>VocalPractice browser selftest</h1>
+    <pre id="result">RUNNING</pre>
+    <script type="module">
+      import { PianoAudio } from "../assets/js/audio.js";
+      import { buildExerciseState, PLAYBACK } from "../assets/js/exercises.js";
+
+      const lines = [];
+      let failed = 0;
+      let finished = false;
+      let stage = "boot";
+      const result = document.getElementById("result");
+
+      function report(title) {
+        result.textContent = `${title}\n${lines.join("\n")}`;
+      }
+
+      function check(name, condition, detail = "") {
+        const ok = Boolean(condition);
+        if (!ok) {
+          failed += 1;
+        }
+        lines.push(`${ok ? "PASS" : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`);
+        report(finished ? "DONE" : `RUNNING (${stage})`);
+      }
+
+      setTimeout(() => {
+        if (!finished) {
+          report(`TIMEOUT at ${stage}`);
+        }
+      }, 9000);
+
+      try {
+        const exercise = buildExerciseState({
+          exerciseId: "octave_arpeggio",
+          startMidi: 48,
+          topRepeats: 4,
+        });
+        check("sequence has 10 notes", exercise.total === 10, String(exercise.total));
+        check(
+          "sequence starts and ends on C3",
+          exercise.notes[0].name === "C3" &&
+            exercise.notes.at(-1).name === "C3",
+          `${exercise.notes[0].name} … ${exercise.notes.at(-1).name}`,
+        );
+        check(
+          "chord is C3 E3 G3",
+          exercise.chordNotes.map((note) => note.name).join(" ") === "C3 E3 G3",
+        );
+        check("playback interval is 300ms", PLAYBACK.noteIntervalMs === 300);
+
+        const audio = new PianoAudio({ baseUrl: "../vendor/piano-notes" });
+        stage = "loadAll";
+        await audio.loadAll();
+        check("both sample sets loaded", audio.sampleSets.size === 2);
+
+        stage = "decode 500";
+        const short = await audio.decodeNote(500, "C3");
+        stage = "decode 1000";
+        const long = await audio.decodeNote(1000, "C3");
+        check("500ms sample decodes", short.duration > 0.4 && short.duration < 0.8, `${short.duration.toFixed(3)}s`);
+        check("1000ms sample decodes", long.duration > 0.9 && long.duration < 1.4, `${long.duration.toFixed(3)}s`);
+        check("decoded sample rate is positive", short.sampleRate > 8000, `${short.sampleRate}Hz`);
+
+        const context = audio.getContext();
+        const when = context.currentTime + 0.05;
+        audio.scheduleBuffer(short, when, 0.5);
+        check("piano buffer can be scheduled", audio.sources.size === 1);
+        audio.stopAll();
+        check("stopAll clears sources", audio.sources.size === 0);
+
+        const repeated = await audio.decodeNote(500, "C3");
+        check("decoded buffers are cached", repeated === short);
+      } catch (error) {
+        failed += 1;
+        lines.push(`ERROR ${error && error.stack ? error.stack : error}`);
+      }
+
+      finished = true;
+      document.title = failed === 0 ? "PASS" : "FAIL";
+      report(failed === 0 ? "PASS" : "FAIL");
+    </script>
+  </body>
+</html>

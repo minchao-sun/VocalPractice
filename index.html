@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f4f6fb" />
+    <title>声乐练习 · VocalPractice</title>
+    <meta
+      name="description"
+      content="在浏览器里练习八度琶音：选择和弦与琶音、点击琴键移调，跟着钢琴音色逐音演唱。无需安装。"
+    />
+    <meta property="og:title" content="声乐练习 · VocalPractice" />
+    <meta
+      property="og:description"
+      content="在浏览器里练习八度琶音：选择和弦与琶音、点击琴键移调，跟着钢琴音色逐音演唱。"
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <a class="home-link" href="https://minchao-sun.github.io/">
+          <span aria-hidden="true">←</span> Minchao's Homepage
+        </a>
+        <button
+          id="audio-status"
+          class="audio-status"
+          type="button"
+          data-state="loading"
+          aria-live="polite"
+        >
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="audio-status-text">钢琴音色加载中…</span>
+        </button>
+      </header>
+
+      <main>
+        <section class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow">Vocal Practice</p>
+            <h1>声乐练习<span class="title-dot" aria-hidden="true">.</span></h1>
+            <p class="lede">
+              跟着钢琴和弦与琶音练习。点击琴键选择起始音，先听和弦，再依次唱过每一个音。
+            </p>
+          </div>
+          <div class="hero-badge" aria-hidden="true">
+            <span>Pattern</span>
+            <strong>1 · 3 · 5 · 8</strong>
+            <small>octave arpeggio</small>
+          </div>
+        </section>
+
+        <section class="toolbar card" aria-label="练习设置">
+          <label class="field">
+            <span class="field-label">练习类型</span>
+            <span class="select-wrap">
+              <select id="exercise-select"></select>
+            </span>
+          </label>
+          <label class="field">
+            <span class="field-label">最高音重复</span>
+            <span class="select-wrap">
+              <select id="top-repeat-select"></select>
+            </span>
+          </label>
+          <div class="start-field">
+            <span class="field-label">起始音</span>
+            <div class="start-value">
+              <strong id="start-note-label">C3</strong>
+              <span>点击琴键移调</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="practice card" aria-label="声乐练习">
+          <div class="stage">
+            <div class="stage-head">
+              <span class="label">当前音</span>
+              <span id="step-label" class="step-pill">第 1 / 10 音</span>
+            </div>
+            <div class="note-line">
+              <strong id="current-note" class="current-note">C3</strong>
+              <div class="note-meta">
+                <span id="current-frequency">钢琴 130.81 Hz</span>
+                <span id="stage-range">音域 C3–C4</span>
+              </div>
+            </div>
+            <div class="progress" aria-hidden="true">
+              <span id="progress-fill"></span>
+            </div>
+            <p class="stage-hint">
+              播放时琴键会同步亮起，跟着亮起的琴键依次演唱。
+            </p>
+          </div>
+
+          <div class="guide">
+            <h2 id="exercise-title">八度琶音</h2>
+            <p id="exercise-description" class="guide-desc">
+              从起始音开始的主和弦琶音，上行再下行：1-3-5-8-5-3-1。
+            </p>
+            <div class="actions">
+              <button id="play-button" class="btn primary" type="button">
+                和弦 + 琶音
+              </button>
+              <button id="next-button" class="btn secondary" type="button">
+                下一音
+              </button>
+              <button id="restart-button" class="btn ghost" type="button">
+                重新开始
+              </button>
+            </div>
+            <p id="message" class="message" role="status" aria-live="polite">
+              点击「和弦 + 琶音」开始，或点击下方琴键选择起始音。
+            </p>
+          </div>
+
+          <div class="sequence-panel">
+            <div class="sequence-head">
+              <div class="sequence-title">
+                <span class="label">音序</span>
+                <span id="sequence-summary">第 1 / 10 音 · C3</span>
+              </div>
+              <span id="sequence-meta" class="sequence-meta">共 10 个音</span>
+            </div>
+            <div
+              id="sequence"
+              class="sequence"
+              aria-label="本次练习的音符顺序"
+            ></div>
+          </div>
+        </section>
+
+        <section class="keyboard-card card" aria-label="虚拟键盘">
+          <div class="keyboard-head">
+            <div>
+              <p class="eyebrow">Piano</p>
+              <h2>虚拟键盘</h2>
+            </div>
+            <p class="keyboard-hint">
+              点击 C2–C6 任意琴键选择起始音；琴键可左右滑动，播放时会同步高亮。
+            </p>
+          </div>
+          <div id="keyboard" class="keyboard" aria-label="钢琴键盘"></div>
+          <div class="keyboard-legend" aria-hidden="true">
+            <span><i class="legend-dot start"></i>起始音</span>
+            <span><i class="legend-dot current"></i>当前音</span>
+            <span><i class="legend-dot pressed"></i>播放中</span>
+          </div>
+        </section>
+
+        <footer class="footer">
+          <p>
+            钢琴音色来自
+            <a href="https://github.com/wilson428/Piano-Notes">wilson428/Piano-Notes</a>
+            （MIT），采样源自 University of Iowa MIS Steinway B。
+          </p>
+          <p>VocalPractice · 使用 Web Audio 在浏览器中播放，无需安装。</p>
+        </footer>
+      </main>
+    </div>
+
+    <script type="module" src="assets/js/app.js"></script>
+  </body>
+</html>
