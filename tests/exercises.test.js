@@ -6,15 +6,18 @@ import test from "node:test";
 
 import { buildNote, midiToFrequency, midiToNoteName } from "../assets/js/music.js";
 import {
+  DEFAULT_DIRECTION,
   DEFAULT_EXERCISE_ID,
   DEFAULT_START_MIDI,
   DEFAULT_TOP_REPEATS,
   EXERCISES,
   buildExerciseState,
   clampStartMidi,
+  clampTopRepeats,
   exerciseKeyboardBounds,
   exerciseStartBounds,
   getExercise,
+  normalizeDirection,
   normalizeTopRepeats,
 } from "../assets/js/exercises.js";
 
@@ -32,6 +35,8 @@ test("the personal default is the octave arpeggio with four top repeats", () => 
   });
   assert.equal(built.total, 10);
   assert.equal(built.current.name, "C3");
+  assert.deepEqual(built.noteDurations, Array(10).fill(500));
+  assert.equal(DEFAULT_DIRECTION, "up");
 });
 
 test("note names and frequencies match the desktop app", () => {
@@ -84,14 +89,70 @@ test("the opening chord uses the first three distinct notes", () => {
   );
 });
 
+test("basic scale ascends and descends with a one-second final note", () => {
+  const up = buildExerciseState({
+    exerciseId: "basic_scale",
+    startMidi: 48,
+    topRepeats: 1,
+    direction: "up",
+  });
+  assert.deepEqual(
+    up.notes.map((note) => note.midi),
+    [48, 50, 52, 53, 55],
+  );
+  assert.deepEqual(up.noteDurations, [500, 500, 500, 500, 1000]);
+  assert.equal(up.finalNoteDurationMs, 1000);
+  assert.equal(up.total, 5);
+  assert.equal(up.direction, "up");
+  assert.equal(up.patternLabel, "1 · 2 · 3 · 4 · 5");
+  assert.equal(up.patternHint, "scale up");
+  assert.deepEqual(
+    up.chordNotes.map((note) => note.name),
+    ["C3", "E3", "G3"],
+  );
+
+  const down = buildExerciseState({
+    exerciseId: "basic_scale",
+    startMidi: 48,
+    topRepeats: 4, // not offered by this exercise; it still resolves to 1
+    direction: "down",
+  });
+  assert.deepEqual(
+    down.notes.map((note) => note.midi),
+    [55, 53, 52, 50, 48],
+  );
+  assert.deepEqual(down.noteDurations, [500, 500, 500, 500, 1000]);
+  assert.deepEqual(
+    down.chordNotes.map((note) => note.name),
+    ["C3", "E3", "G3"],
+  );
+  assert.equal(down.direction, "down");
+  assert.equal(down.patternLabel, "5 · 4 · 3 · 2 · 1");
+  assert.equal(down.patternHint, "scale down");
+  assert.equal(down.startName, "C3");
+  assert.equal(down.current.name, "G3");
+  assert.equal(down.total, 5);
+
+  const fallback = buildExerciseState({
+    exerciseId: "basic_scale",
+    startMidi: 48,
+    direction: "sideways",
+  });
+  assert.equal(fallback.direction, "up");
+});
+
 test("start note and keyboard bounds match the desktop app", () => {
   const octave = getExercise("octave_arpeggio");
   const short = getExercise("short_arpeggio");
+  const scale = getExercise("basic_scale");
   assert.deepEqual(exerciseStartBounds(octave), [36, 84]);
   assert.deepEqual(exerciseKeyboardBounds(octave), [36, 96]);
   assert.deepEqual(exerciseKeyboardBounds(short), [36, 91]);
+  assert.deepEqual(exerciseStartBounds(scale), [36, 84]);
+  assert.deepEqual(exerciseKeyboardBounds(scale, "down"), [36, 91]);
   assert.equal(clampStartMidi(20, octave), 36);
   assert.equal(clampStartMidi(100, octave), 84);
+  assert.equal(clampStartMidi(100, scale, "down"), 84);
 });
 
 test("repeat options are normalised per exercise", () => {
@@ -101,18 +162,35 @@ test("repeat options are normalised per exercise", () => {
   assert.equal(normalizeTopRepeats(9, octave), 4);
   assert.equal(normalizeTopRepeats(2, octave), 1);
   assert.equal(normalizeTopRepeats(4, short), 1);
+  assert.equal(normalizeTopRepeats(4, getExercise("basic_scale")), 1);
+  assert.equal(clampTopRepeats(0), 1);
+  assert.equal(clampTopRepeats(2), 2);
+  assert.equal(clampTopRepeats(9), 4);
+});
+
+test("direction values are normalised", () => {
+  assert.equal(normalizeDirection("up"), "up");
+  assert.equal(normalizeDirection("down"), "down");
+  assert.equal(normalizeDirection("sideways"), "up");
+  assert.equal(normalizeDirection(undefined), "up");
 });
 
 test("every exercise stays inside the trimmed sample range", () => {
   for (const exercise of EXERCISES) {
-    for (let startMidi = 36; startMidi <= 84; startMidi += 1) {
-      const built = buildExerciseState({
-        exerciseId: exercise.id,
-        startMidi,
-        topRepeats: exercise.topNoteRepeatOptions.at(-1),
-      });
-      assert.ok(built.lowMidi >= 36);
-      assert.ok(built.highMidi <= 96);
+    for (const direction of ["up", "down"]) {
+      for (let startMidi = 36; startMidi <= 84; startMidi += 1) {
+        const built = buildExerciseState({
+          exerciseId: exercise.id,
+          startMidi,
+          topRepeats: exercise.topNoteRepeatOptions.at(-1),
+          direction,
+        });
+        assert.ok(built.lowMidi >= 36);
+        assert.ok(built.highMidi <= 96);
+        for (const duration of built.noteDurations) {
+          assert.ok([500, 1000].includes(duration));
+        }
+      }
     }
   }
 });

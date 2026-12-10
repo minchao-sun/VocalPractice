@@ -59,6 +59,22 @@
         );
         check("playback interval is 300ms", PLAYBACK.noteIntervalMs === 300);
 
+        const scale = buildExerciseState({
+          exerciseId: "basic_scale",
+          startMidi: 48,
+          topRepeats: 1,
+          direction: "down",
+        });
+        check(
+          "descending scale is 5-4-3-2-1",
+          scale.notes.map((note) => note.name).join(" ") === "G3 F3 E3 D3 C3",
+        );
+        check(
+          "scale final note uses the 1s sample",
+          scale.noteDurations.at(-1) === 1000 &&
+            scale.noteDurations.slice(0, -1).every((value) => value === 500),
+        );
+
         const audio = new PianoAudio({ baseUrl: "../vendor/piano-notes" });
         stage = "loadAll";
         await audio.loadAll();

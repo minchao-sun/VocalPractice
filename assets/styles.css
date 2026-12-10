@@ -265,6 +265,10 @@ a:hover {
   letter-spacing: 0.04em;
 }
 
+.hidden {
+  display: none !important;
+}
+
 .select-wrap {
   position: relative;
   display: block;
@@ -344,6 +348,46 @@ select:disabled {
   color: var(--muted);
   font-size: 0.72rem;
   white-space: nowrap;
+}
+
+.direction-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  height: 44px;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+
+.direction-option {
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.direction-option:hover {
+  color: var(--ink-soft);
+}
+
+.direction-option.is-active {
+  background: var(--surface);
+  color: var(--indigo-deep);
+  box-shadow: 0 1px 4px rgba(23, 37, 84, 0.12);
+}
+
+.direction-option:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
 }
 
 .practice {
@@ -676,6 +720,22 @@ select:disabled {
   color: #ffffff;
 }
 
+.sequence-note.final {
+  border-color: rgba(15, 166, 160, 0.35);
+}
+
+.sequence-note.final small {
+  color: var(--teal-deep);
+}
+
+.sequence-note.final.active {
+  border-color: transparent;
+}
+
+.sequence-note.final.active small {
+  color: #ffffff;
+}
+
 .keyboard-card {
   margin-top: 14px;
   padding: 15px;
@@ -820,12 +880,10 @@ select:disabled {
   opacity: 0.52;
 }
 
+.key.preview-only.current,
+.key.preview-only.pressed,
 .key.preview-only:hover,
 .key.preview-only:focus-visible {
-  opacity: 0.8;
-}
-
-.key.preview-only.pressed {
   opacity: 1;
 }
 
@@ -1062,6 +1120,10 @@ select:disabled {
   .keyboard {
     --white-key-width: 32px;
     --black-key-width: calc(var(--white-key-width) * 0.66);
+  }
+
+  .direction-switch {
+    height: 48px;
   }
 
   .btn {

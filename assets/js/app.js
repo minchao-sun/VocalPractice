@@ -1,5 +1,6 @@
 import { PianoAudio } from "./audio.js";
 import {
+  DEFAULT_DIRECTION,
   DEFAULT_EXERCISE_ID,
   DEFAULT_START_MIDI,
   DEFAULT_TOP_REPEATS,
@@ -7,9 +8,10 @@ import {
   PLAYBACK,
   buildExerciseState,
   clampStartMidi,
+  clampTopRepeats,
   exerciseStartBounds,
   getExercise,
-  normalizeTopRepeats,
+  normalizeDirection,
 } from "./exercises.js";
 import { buildNote, midiToNoteName, NOTE_NAMES_FLAT } from "./music.js";
 
@@ -20,6 +22,7 @@ const state = {
   exerciseId: DEFAULT_EXERCISE_ID,
   startMidi: DEFAULT_START_MIDI,
   topRepeats: DEFAULT_TOP_REPEATS,
+  direction: DEFAULT_DIRECTION,
   step: 0,
   exercise: null,
   keyboardRangeKey: "",
@@ -41,7 +44,11 @@ const elements = {
   audioStatus: document.getElementById("audio-status"),
   audioStatusText: document.getElementById("audio-status-text"),
   exerciseSelect: document.getElementById("exercise-select"),
+  topRepeatField: document.getElementById("top-repeat-field"),
   topRepeatSelect: document.getElementById("top-repeat-select"),
+  directionField: document.getElementById("direction-field"),
+  directionUp: document.getElementById("direction-up"),
+  directionDown: document.getElementById("direction-down"),
   startNoteLabel: document.getElementById("start-note-label"),
   patternLabel: document.getElementById("pattern-label"),
   patternName: document.getElementById("pattern-name"),
@@ -52,6 +59,7 @@ const elements = {
   progressFill: document.getElementById("progress-fill"),
   exerciseTitle: document.getElementById("exercise-title"),
   exerciseDescription: document.getElementById("exercise-description"),
+  stageHint: document.getElementById("stage-hint"),
   playButton: document.getElementById("play-button"),
   nextButton: document.getElementById("next-button"),
   restartButton: document.getElementById("restart-button"),
@@ -75,20 +83,25 @@ function loadPreferences() {
       ? stored.exerciseId
       : DEFAULT_EXERCISE_ID;
   const selectedExercise = getExercise(exerciseId);
+  const direction =
+    stored && (stored.direction === "up" || stored.direction === "down")
+      ? stored.direction
+      : DEFAULT_DIRECTION;
   const startMidi =
     stored && Number.isFinite(Number(stored.startMidi))
-      ? clampStartMidi(stored.startMidi, selectedExercise)
+      ? clampStartMidi(stored.startMidi, selectedExercise, direction)
       : DEFAULT_START_MIDI;
+  // Keep the raw repeat preference (1-4) even when the selected exercise only
+  // offers one option. Switching back to the octave arpeggio restores it.
   const topRepeats =
     stored && Number.isFinite(Number(stored.topRepeats))
-      ? normalizeTopRepeats(stored.topRepeats, selectedExercise)
-      : selectedExercise.topNoteRepeatOptions.includes(DEFAULT_TOP_REPEATS)
-        ? DEFAULT_TOP_REPEATS
-        : selectedExercise.topNoteRepeatOptions[0];
+      ? clampTopRepeats(stored.topRepeats)
+      : DEFAULT_TOP_REPEATS;
 
   state.exerciseId = selectedExercise.id;
   state.startMidi = startMidi;
   state.topRepeats = topRepeats;
+  state.direction = direction;
 }
 
 function savePreferences() {
@@ -99,6 +112,7 @@ function savePreferences() {
         exerciseId: state.exerciseId,
         startMidi: state.startMidi,
         topRepeats: state.topRepeats,
+        direction: state.direction,
       }),
     );
   } catch (_error) {
@@ -112,10 +126,12 @@ function refreshExercise() {
     startMidi: state.startMidi,
     topRepeats: state.topRepeats,
     step: state.step,
+    direction: state.direction,
   });
   state.exerciseId = state.exercise.exercise.id;
   state.startMidi = state.exercise.startMidi;
   state.step = state.exercise.step;
+  state.direction = state.exercise.direction;
   return state.exercise;
 }
 
@@ -145,6 +161,17 @@ function syncTopRepeatOptions(exercise) {
   elements.topRepeatSelect.value = String(exercise.topRepeats);
 }
 
+function syncDirectionButtons(exercise) {
+  for (const [button, value] of [
+    [elements.directionUp, "up"],
+    [elements.directionDown, "down"],
+  ]) {
+    const isActive = exercise.direction === value;
+    button.classList.toggle("is-active", isActive);
+    button.setAttribute("aria-pressed", String(isActive));
+  }
+}
+
 function render() {
   const exercise = refreshExercise();
 
@@ -165,8 +192,17 @@ function render() {
     exercise.topRepeats > 1
       ? `${exercise.exercise.description}（最高音重复 ${exercise.topRepeats} 次）`
       : exercise.exercise.description;
-  elements.patternLabel.textContent = exercise.exercise.patternLabel;
-  elements.patternName.textContent = exercise.exercise.patternHint;
+  elements.patternLabel.textContent = exercise.patternLabel;
+  elements.patternName.textContent = exercise.patternHint;
+
+  const directionMode = exercise.supportsDirection;
+  elements.playButton.textContent = directionMode ? "和弦 + 音阶" : "和弦 + 琶音";
+  elements.stageHint.textContent = directionMode
+    ? "播放时琴键会同步亮起；最后一个音会延长为 1 秒。"
+    : "播放时琴键会同步亮起，跟着亮起的琴键依次演唱。";
+  elements.topRepeatField.classList.toggle("hidden", directionMode);
+  elements.directionField.classList.toggle("hidden", !directionMode);
+  syncDirectionButtons(exercise);
 
   renderSequence(exercise);
   renderKeyboard(exercise);
@@ -181,8 +217,20 @@ function renderSequence(exercise) {
       chip.className = "sequence-note";
       chip.dataset.index = String(index);
 
+      const isFinal = index === exercise.notes.length - 1;
+      const hasLongFinalNote =
+        isFinal && exercise.finalNoteDurationMs > PLAYBACK.sampleDurationMs;
+      if (hasLongFinalNote) {
+        chip.classList.add("final");
+        chip.title = `最后一个音，延长为 ${exercise.finalNoteDurationMs / 1000} 秒`;
+      } else {
+        chip.title = note.name;
+      }
+
       const position = document.createElement("small");
-      position.textContent = String(index + 1);
+      position.textContent = hasLongFinalNote
+        ? `${index + 1} · ${exercise.finalNoteDurationMs / 1000}s`
+        : String(index + 1);
       const name = document.createElement("strong");
       name.textContent = note.name;
 
@@ -281,7 +329,10 @@ function updateKeyboardClasses(exercise = state.exercise) {
   if (!exercise) {
     return;
   }
-  const [startLow, startHigh] = exerciseStartBounds(exercise.exercise);
+  const [startLow, startHigh] = exerciseStartBounds(
+    exercise.exercise,
+    exercise.direction,
+  );
   let hasTabStop = false;
   for (const button of elements.keyboard.querySelectorAll(".key")) {
     const midi = Number(button.dataset.midi);
@@ -299,7 +350,7 @@ function updateKeyboardClasses(exercise = state.exercise) {
       isStart ? "起始音" : "",
       isCurrent ? "当前音" : "",
       isPressed ? "正在播放" : "",
-      previewOnly ? "仅试听" : "",
+      previewOnly ? "不可作为起始音" : "",
     ]
       .filter(Boolean)
       .join("，");
@@ -481,13 +532,13 @@ async function playFull() {
     return;
   }
 
-  let arpeggioBuffers;
+  let noteBuffers;
   let chordBuffers;
   try {
-    [arpeggioBuffers, chordBuffers] = await Promise.all([
+    [noteBuffers, chordBuffers] = await Promise.all([
       Promise.all(
-        exercise.notes.map((note) =>
-          audio.decodeNote(PLAYBACK.sampleDurationMs, note.name),
+        exercise.notes.map((note, index) =>
+          audio.decodeNote(exercise.noteDurations[index], note.name),
         ),
       ),
       Promise.all(
@@ -530,14 +581,21 @@ async function playFull() {
   exercise.notes.forEach((note, index) => {
     const when =
       arpeggioStart + (index * PLAYBACK.noteIntervalMs) / 1000;
-    audio.scheduleBuffer(arpeggioBuffers[index], when, 0.52);
-    scheduleHighlight([note.midi], when, PLAYBACK.sampleDurationMs, token);
+    audio.scheduleBuffer(noteBuffers[index], when, 0.52);
+    scheduleHighlight([note.midi], when, exercise.noteDurations[index], token);
   });
 
   setMessage(`正在播放 ${exercise.startName} 起始的${exercise.exercise.name}。`);
 }
 
-async function playSingle(note, { volume = 0.9, statusMessage = null } = {}) {
+async function playSingle(
+  note,
+  {
+    volume = 0.9,
+    statusMessage = null,
+    durationMs = PLAYBACK.sampleDurationMs,
+  } = {},
+) {
   const token = beginPlayback();
   setMessage(statusMessage || `正在准备 ${note.name}…`);
 
@@ -550,7 +608,7 @@ async function playSingle(note, { volume = 0.9, statusMessage = null } = {}) {
 
   let buffer;
   try {
-    buffer = await audio.decodeNote(PLAYBACK.sampleDurationMs, note.name);
+    buffer = await audio.decodeNote(durationMs, note.name);
   } catch (error) {
     setMessage(`音频准备失败：${error.message}`, "error");
     return;
@@ -570,7 +628,7 @@ async function playSingle(note, { volume = 0.9, statusMessage = null } = {}) {
 
   const when = audio.currentTime + 0.03;
   audio.scheduleBuffer(buffer, when, volume);
-  scheduleHighlight([note.midi], when, PLAYBACK.sampleDurationMs, token);
+  scheduleHighlight([note.midi], when, durationMs, token);
   setMessage(statusMessage || `播放 ${note.name}。`);
 }
 
@@ -588,7 +646,9 @@ async function handleNext() {
 
   state.step += 1;
   render();
-  await playSingle(state.exercise.current);
+  await playSingle(state.exercise.current, {
+    durationMs: state.exercise.noteDurations[state.exercise.step],
+  });
 }
 
 async function handleRestart() {
@@ -601,10 +661,7 @@ async function handleRestart() {
 async function handleExerciseChange() {
   stopPlayback();
   state.exerciseId = elements.exerciseSelect.value;
-  state.topRepeats = normalizeTopRepeats(
-    state.topRepeats,
-    getExercise(state.exerciseId),
-  );
+  state.direction = normalizeDirection(state.direction);
   state.step = 0;
   savePreferences();
   render();
@@ -613,7 +670,20 @@ async function handleExerciseChange() {
 
 async function handleTopRepeatsChange() {
   stopPlayback();
-  state.topRepeats = Number(elements.topRepeatSelect.value);
+  state.topRepeats = clampTopRepeats(Number(elements.topRepeatSelect.value));
+  state.step = 0;
+  savePreferences();
+  render();
+  await playFull();
+}
+
+async function handleDirectionChange(direction) {
+  const normalized = normalizeDirection(direction);
+  if (state.direction === normalized) {
+    return;
+  }
+  stopPlayback();
+  state.direction = normalized;
   state.step = 0;
   savePreferences();
   render();
@@ -623,7 +693,10 @@ async function handleTopRepeatsChange() {
 async function handleKeyClick(midi) {
   stopPlayback();
   const exercise = state.exercise.exercise;
-  const [startLow, startHigh] = exerciseStartBounds(exercise);
+  const [startLow, startHigh] = exerciseStartBounds(
+    exercise,
+    state.exercise.direction,
+  );
 
   if (midi >= startLow && midi <= startHigh) {
     state.startMidi = midi;
@@ -689,6 +762,18 @@ function bindEvents() {
   elements.topRepeatSelect.addEventListener("change", () => {
     handleTopRepeatsChange().catch((error) => {
       setMessage(`更新设置失败：${error.message}`, "error");
+    });
+  });
+
+  elements.directionUp.addEventListener("click", () => {
+    handleDirectionChange("up").catch((error) => {
+      setMessage(`切换方向失败：${error.message}`, "error");
+    });
+  });
+
+  elements.directionDown.addEventListener("click", () => {
+    handleDirectionChange("down").catch((error) => {
+      setMessage(`切换方向失败：${error.message}`, "error");
     });
   });
 
