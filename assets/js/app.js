@@ -5,6 +5,10 @@ import {
   DEFAULT_START_MIDI,
   DEFAULT_TOP_REPEATS,
   EXERCISES,
+  FREE_PRACTICE_ID,
+  FREE_PRACTICE_KEYBOARD_HIGH_MIDI,
+  FREE_PRACTICE_KEYBOARD_LOW_MIDI,
+  FREE_PRACTICE_NOTE_DURATION_MS,
   PLAYBACK,
   buildExerciseState,
   clampStartMidi,
@@ -23,6 +27,7 @@ const state = {
   startMidi: DEFAULT_START_MIDI,
   topRepeats: DEFAULT_TOP_REPEATS,
   direction: DEFAULT_DIRECTION,
+  freeNote: null,
   step: 0,
   exercise: null,
   keyboardRangeKey: "",
@@ -41,6 +46,8 @@ const state = {
 const audio = new PianoAudio();
 
 const elements = {
+  toolbar: document.getElementById("toolbar"),
+  practiceCard: document.getElementById("practice-card"),
   audioStatus: document.getElementById("audio-status"),
   audioStatusText: document.getElementById("audio-status-text"),
   exerciseSelect: document.getElementById("exercise-select"),
@@ -49,7 +56,10 @@ const elements = {
   directionField: document.getElementById("direction-field"),
   directionUp: document.getElementById("direction-up"),
   directionDown: document.getElementById("direction-down"),
+  startField: document.getElementById("start-field"),
+  startFieldLabel: document.getElementById("start-field-label"),
   startNoteLabel: document.getElementById("start-note-label"),
+  startHint: document.getElementById("start-hint"),
   patternLabel: document.getElementById("pattern-label"),
   patternName: document.getElementById("pattern-name"),
   currentNote: document.getElementById("current-note"),
@@ -60,6 +70,9 @@ const elements = {
   exerciseTitle: document.getElementById("exercise-title"),
   exerciseDescription: document.getElementById("exercise-description"),
   stageHint: document.getElementById("stage-hint"),
+  actions: document.getElementById("actions"),
+  sequencePanel: document.getElementById("sequence-panel"),
+  progressTrack: document.getElementById("progress-track"),
   playButton: document.getElementById("play-button"),
   nextButton: document.getElementById("next-button"),
   restartButton: document.getElementById("restart-button"),
@@ -68,7 +81,13 @@ const elements = {
   sequenceSummary: document.getElementById("sequence-summary"),
   sequenceMeta: document.getElementById("sequence-meta"),
   keyboard: document.getElementById("keyboard"),
+  keyboardHint: document.querySelector(".keyboard-hint"),
+  keyboardLegend: document.getElementById("keyboard-legend"),
 };
+
+function isFreeMode() {
+  return state.exerciseId === FREE_PRACTICE_ID;
+}
 
 function loadPreferences() {
   let stored = null;
@@ -78,11 +97,17 @@ function loadPreferences() {
     stored = null;
   }
 
+  const storedIsFree = Boolean(stored && stored.exerciseId === FREE_PRACTICE_ID);
   const exerciseId =
-    stored && EXERCISES.some((item) => item.id === stored.exerciseId)
+    stored &&
+    (storedIsFree || EXERCISES.some((item) => item.id === stored.exerciseId))
       ? stored.exerciseId
       : DEFAULT_EXERCISE_ID;
-  const selectedExercise = getExercise(exerciseId);
+  // Free practice has no start note, but we still keep a valid start value for
+  // when the user switches back to an exercise.
+  const selectedExercise = getExercise(
+    storedIsFree ? DEFAULT_EXERCISE_ID : exerciseId,
+  );
   const direction =
     stored && (stored.direction === "up" || stored.direction === "down")
       ? stored.direction
@@ -98,7 +123,7 @@ function loadPreferences() {
       ? clampTopRepeats(stored.topRepeats)
       : DEFAULT_TOP_REPEATS;
 
-  state.exerciseId = selectedExercise.id;
+  state.exerciseId = exerciseId;
   state.startMidi = startMidi;
   state.topRepeats = topRepeats;
   state.direction = direction;
@@ -136,6 +161,11 @@ function refreshExercise() {
 }
 
 function populateExerciseSelect() {
+  const freeOption = document.createElement("option");
+  freeOption.value = FREE_PRACTICE_ID;
+  freeOption.textContent = "自由练习";
+  elements.exerciseSelect.appendChild(freeOption);
+
   for (const exercise of EXERCISES) {
     const option = document.createElement("option");
     option.value = exercise.id;
@@ -173,13 +203,30 @@ function syncDirectionButtons(exercise) {
 }
 
 function render() {
+  if (isFreeMode()) {
+    renderFree();
+    return;
+  }
+
   const exercise = refreshExercise();
+  elements.toolbar.classList.remove("free-mode");
+  elements.practiceCard.classList.remove("free-mode");
+  elements.actions.classList.remove("hidden");
+  elements.sequencePanel.classList.remove("hidden");
+  elements.progressTrack.classList.remove("hidden");
+  elements.startField.classList.remove("hidden");
+  elements.startFieldLabel.textContent = "起始音";
+  elements.startHint.textContent = "点击琴键移调";
+  elements.keyboardHint.textContent =
+    "点击 C2–C6 选择起始音；键盘可用方向键移动。";
+  elements.keyboardLegend.classList.remove("hidden");
 
   elements.exerciseSelect.value = exercise.exercise.id;
   syncTopRepeatOptions(exercise);
   elements.startNoteLabel.textContent = exercise.startName;
 
   elements.currentNote.textContent = exercise.current.name;
+  elements.currentNote.classList.remove("free-empty");
   elements.currentFrequency.textContent =
     `钢琴 ${exercise.current.frequencyHz.toFixed(2)} Hz`;
   elements.stepLabel.textContent = `第 ${exercise.step + 1} / ${exercise.total} 音`;
@@ -207,6 +254,64 @@ function render() {
   renderSequence(exercise);
   renderKeyboard(exercise);
   maybeScrollKeyboardToStart(exercise.startMidi);
+}
+
+function renderFree() {
+  const freeNote = state.freeNote;
+  state.exercise = null;
+
+  elements.toolbar.classList.add("free-mode");
+  elements.practiceCard.classList.add("free-mode");
+  elements.exerciseSelect.value = FREE_PRACTICE_ID;
+  elements.topRepeatField.classList.add("hidden");
+  elements.directionField.classList.add("hidden");
+
+  elements.startField.classList.remove("hidden");
+  elements.startFieldLabel.textContent = "当前音";
+  elements.startNoteLabel.textContent = freeNote ? freeNote.name : "—";
+  elements.startHint.textContent = freeNote ? "点击琴键继续" : "点击琴键播放";
+
+  elements.currentNote.textContent = freeNote ? freeNote.name : "♪";
+  elements.currentNote.classList.toggle("free-empty", !freeNote);
+  elements.currentFrequency.textContent = freeNote
+    ? `钢琴 ${freeNote.frequencyHz.toFixed(2)} Hz`
+    : "点击琴键播放";
+  elements.stepLabel.textContent = "自由练习";
+  elements.stageRange.textContent =
+    `音域 ${midiToNoteName(FREE_PRACTICE_KEYBOARD_LOW_MIDI)}–${midiToNoteName(FREE_PRACTICE_KEYBOARD_HIGH_MIDI)}`;
+  elements.progressTrack.classList.add("hidden");
+  elements.stageHint.textContent = "点击任意琴键，立即播放对应音高。";
+
+  elements.exerciseTitle.textContent = "自由练习";
+  elements.exerciseDescription.textContent =
+    "点击任意琴键即可试听音高；聚焦琴键后可用方向键移动，按 Enter 播放。";
+  elements.patternLabel.textContent = "自由弹奏";
+  elements.patternName.textContent = "free play";
+  elements.actions.classList.add("hidden");
+  elements.sequencePanel.classList.add("hidden");
+  elements.keyboardHint.textContent =
+    "点击任意琴键播放；琴键可左右滑动，方向键移动。";
+  elements.keyboardLegend.classList.add("hidden");
+  elements.message.textContent = freeNote
+    ? `最近播放：${freeNote.name}。`
+    : "点击下方琴键开始。";
+  elements.message.dataset.kind = "info";
+
+  renderFreeKeyboard();
+}
+
+function renderFreeKeyboard() {
+  const rangeKey = `free:${FREE_PRACTICE_KEYBOARD_LOW_MIDI}-${FREE_PRACTICE_KEYBOARD_HIGH_MIDI}`;
+  if (state.keyboardRangeKey !== rangeKey) {
+    buildKeyboard(
+      FREE_PRACTICE_KEYBOARD_LOW_MIDI,
+      FREE_PRACTICE_KEYBOARD_HIGH_MIDI,
+    );
+    state.keyboardRangeKey = rangeKey;
+    state.lastScrolledStart = null;
+  }
+  updateKeyboardClasses();
+  maybeScrollKeyboardToStart(state.freeNote ? state.freeNote.midi : 60);
 }
 
 function renderSequence(exercise) {
@@ -259,6 +364,7 @@ function renderKeyboard(exercise) {
   if (state.keyboardRangeKey !== rangeKey) {
     buildKeyboard(exercise.keyboardLowMidi, exercise.keyboardHighMidi);
     state.keyboardRangeKey = rangeKey;
+    state.lastScrolledStart = null;
   }
   updateKeyboardClasses(exercise);
 }
@@ -326,6 +432,48 @@ function buildKeyboard(lowMidi, highMidi) {
 }
 
 function updateKeyboardClasses(exercise = state.exercise) {
+  if (isFreeMode()) {
+    let hasTabStop = false;
+    for (const button of elements.keyboard.querySelectorAll(".key")) {
+      const midi = Number(button.dataset.midi);
+      const isCurrent = Boolean(
+        state.freeNote && midi === state.freeNote.midi,
+      );
+      const isPressed = state.pressedMidis.has(midi);
+      button.classList.remove("start-note", "preview-only");
+      button.classList.toggle("current", isCurrent);
+      button.classList.toggle("pressed", isPressed);
+      button.setAttribute("aria-pressed", String(isCurrent || isPressed));
+
+      const suffix = [
+        isCurrent ? "最近播放" : "",
+        isPressed ? "正在播放" : "",
+      ]
+        .filter(Boolean)
+        .join("，");
+      button.setAttribute(
+        "aria-label",
+        `钢琴键 ${midiToNoteName(midi)}${suffix ? `，${suffix}` : ""}`,
+      );
+
+      if (isCurrent) {
+        button.tabIndex = 0;
+        hasTabStop = true;
+      } else {
+        button.tabIndex = -1;
+      }
+    }
+    if (!hasTabStop) {
+      const preferredKey =
+        elements.keyboard.querySelector('.key[data-midi="60"]') ||
+        elements.keyboard.querySelector(".key");
+      if (preferredKey) {
+        preferredKey.tabIndex = 0;
+      }
+    }
+    return;
+  }
+
   if (!exercise) {
     return;
   }
@@ -665,7 +813,9 @@ async function handleExerciseChange() {
   state.step = 0;
   savePreferences();
   render();
-  await playFull();
+  if (!isFreeMode()) {
+    await playFull();
+  }
 }
 
 async function handleTopRepeatsChange() {
@@ -674,7 +824,9 @@ async function handleTopRepeatsChange() {
   state.step = 0;
   savePreferences();
   render();
-  await playFull();
+  if (!isFreeMode()) {
+    await playFull();
+  }
 }
 
 async function handleDirectionChange(direction) {
@@ -687,11 +839,26 @@ async function handleDirectionChange(direction) {
   state.step = 0;
   savePreferences();
   render();
-  await playFull();
+  if (!isFreeMode()) {
+    await playFull();
+  }
 }
 
 async function handleKeyClick(midi) {
   stopPlayback();
+
+  if (isFreeMode()) {
+    const note = buildNote(midi);
+    state.freeNote = note;
+    renderFree();
+    await playSingle(note, {
+      durationMs: FREE_PRACTICE_NOTE_DURATION_MS,
+      volume: 0.9,
+      statusMessage: `播放 ${note.name} · ${note.frequencyHz.toFixed(2)} Hz`,
+    });
+    return;
+  }
+
   const exercise = state.exercise.exercise;
   const [startLow, startHigh] = exerciseStartBounds(
     exercise,
@@ -826,7 +993,9 @@ function bindEvents() {
 function init() {
   loadPreferences();
   populateExerciseSelect();
-  refreshExercise();
+  if (!isFreeMode()) {
+    refreshExercise();
+  }
   render();
   bindEvents();
   loadAudio().catch(() => {});

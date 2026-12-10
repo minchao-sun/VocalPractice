@@ -11,6 +11,10 @@ import {
   DEFAULT_START_MIDI,
   DEFAULT_TOP_REPEATS,
   EXERCISES,
+  FREE_PRACTICE_ID,
+  FREE_PRACTICE_KEYBOARD_HIGH_MIDI,
+  FREE_PRACTICE_KEYBOARD_LOW_MIDI,
+  FREE_PRACTICE_NOTE_DURATION_MS,
   buildExerciseState,
   clampStartMidi,
   clampTopRepeats,
@@ -86,6 +90,21 @@ test("the opening chord uses the first three distinct notes", () => {
   assert.deepEqual(
     exercise.chordNotes.map((note) => note.name),
     ["C3", "E3", "G3"],
+  );
+});
+
+test("free practice covers the sample keyboard with one-second notes", () => {
+  assert.equal(FREE_PRACTICE_ID, "free_practice");
+  assert.equal(FREE_PRACTICE_KEYBOARD_LOW_MIDI, 36);
+  assert.equal(FREE_PRACTICE_KEYBOARD_HIGH_MIDI, 96);
+  assert.equal(FREE_PRACTICE_NOTE_DURATION_MS, 1000);
+  assert.equal(
+    EXERCISES.some((exercise) => exercise.id === FREE_PRACTICE_ID),
+    false,
+  );
+  assert.equal(
+    FREE_PRACTICE_KEYBOARD_HIGH_MIDI - FREE_PRACTICE_KEYBOARD_LOW_MIDI + 1,
+    61,
   );
 });
 

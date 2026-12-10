@@ -8,12 +8,12 @@
     <title>声乐练习 · VocalPractice</title>
     <meta
       name="description"
-      content="在浏览器里练习八度琶音、短琶音与基础音阶：选择和弦与音阶、点击琴键移调，跟着钢琴音色逐音演唱。无需安装。"
+      content="在浏览器里练习八度琶音、短琶音与基础音阶，也可以自由弹奏：点击琴键移调或试音，跟着钢琴音色逐音演唱。无需安装。"
     />
     <meta property="og:title" content="声乐练习 · VocalPractice" />
     <meta
       property="og:description"
-      content="在浏览器里练习八度琶音、短琶音与基础音阶：选择和弦与音阶、点击琴键移调，跟着钢琴音色逐音演唱。"
+      content="在浏览器里练习八度琶音、短琶音与基础音阶，也可以自由弹奏：点击琴键移调或试音，跟着钢琴音色逐音演唱。"
     />
     <meta property="og:type" content="website" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
@@ -43,7 +43,7 @@
             <p class="eyebrow">Vocal Practice</p>
             <h1>声乐练习<span class="title-dot" aria-hidden="true">.</span></h1>
             <p class="lede">
-              跟着钢琴和弦与音阶、琶音练习。点击琴键选择起始音，先听和弦，再依次唱过每一个音。
+              跟着钢琴和弦、音阶与琶音练习，也可以自由弹奏试音。点击琴键选择起始音或直接播放。
             </p>
           </div>
           <div class="hero-badge" aria-hidden="true">
@@ -53,9 +53,9 @@
           </div>
         </section>
 
-        <section class="toolbar card" aria-label="练习设置">
+        <section id="toolbar" class="toolbar card" aria-label="练习设置">
           <label class="field">
-            <span class="field-label">练习类型</span>
+            <span class="field-label">练习模式</span>
             <span class="select-wrap">
               <select id="exercise-select"></select>
             </span>
@@ -87,16 +87,16 @@
               </button>
             </div>
           </div>
-          <div class="start-field">
-            <span class="field-label">起始音</span>
+          <div id="start-field" class="start-field">
+            <span id="start-field-label" class="field-label">起始音</span>
             <div class="start-value">
               <strong id="start-note-label">C3</strong>
-              <span>点击琴键移调</span>
+              <span id="start-hint">点击琴键移调</span>
             </div>
           </div>
         </section>
 
-        <section class="practice card" aria-label="声乐练习">
+        <section id="practice-card" class="practice card" aria-label="声乐练习">
           <div class="stage">
             <div class="stage-head">
               <span class="label">当前音</span>
@@ -109,7 +109,7 @@
                 <span id="stage-range">音域 C3–C4</span>
               </div>
             </div>
-            <div class="progress" aria-hidden="true">
+            <div id="progress-track" class="progress" aria-hidden="true">
               <span id="progress-fill"></span>
             </div>
             <p id="stage-hint" class="stage-hint">
@@ -122,7 +122,7 @@
             <p id="exercise-description" class="guide-desc">
               从起始音开始的主和弦琶音，上行再下行：1-3-5-8-5-3-1。
             </p>
-            <div class="actions">
+            <div id="actions" class="actions">
               <button id="play-button" class="btn primary" type="button">
                 和弦 + 琶音
               </button>
@@ -138,7 +138,7 @@
             </p>
           </div>
 
-          <div class="sequence-panel">
+          <div id="sequence-panel" class="sequence-panel">
             <div class="sequence-head">
               <div class="sequence-title">
                 <span class="label">音序</span>
@@ -165,7 +165,7 @@
             </p>
           </div>
           <div id="keyboard" class="keyboard" aria-label="钢琴键盘"></div>
-          <div class="keyboard-legend" aria-hidden="true">
+          <div id="keyboard-legend" class="keyboard-legend" aria-hidden="true">
             <span><i class="legend-dot start"></i>起始音</span>
             <span><i class="legend-dot current"></i>当前音</span>
             <span><i class="legend-dot pressed"></i>播放中</span>

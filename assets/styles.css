@@ -252,6 +252,10 @@ a:hover {
   padding: 14px 18px;
 }
 
+.toolbar.free-mode {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+
 .field {
   display: grid;
   gap: 7px;
@@ -398,6 +402,11 @@ select:disabled {
   padding: 14px;
 }
 
+.practice.free-mode .guide {
+  justify-content: center;
+  padding-bottom: 18px;
+}
+
 .stage {
   position: relative;
   display: flex;
@@ -480,6 +489,12 @@ select:disabled {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+}
+
+.current-note.free-empty {
+  font-size: clamp(3.1rem, 6.5vw, 4.6rem);
+  letter-spacing: 0;
+  opacity: 0.55;
 }
 
 .note-meta {
@@ -1061,7 +1076,8 @@ select:disabled {
     font-size: 0.9rem;
   }
 
-  .toolbar {
+  .toolbar,
+  .toolbar.free-mode {
     grid-template-columns: 1fr;
   }
 

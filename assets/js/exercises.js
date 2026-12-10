@@ -9,6 +9,14 @@ export const DEFAULT_TOP_REPEATS = 4;
 export const DEFAULT_DIRECTION = "up";
 export const MAX_TOP_NOTE_REPEATS = 4;
 
+// Free practice is a mode rather than a sequence exercise. It uses the full
+// keyboard range covered by the bundled samples and lets each note ring for
+// one second.
+export const FREE_PRACTICE_ID = "free_practice";
+export const FREE_PRACTICE_KEYBOARD_LOW_MIDI = 36; // C2
+export const FREE_PRACTICE_KEYBOARD_HIGH_MIDI = 96; // C7
+export const FREE_PRACTICE_NOTE_DURATION_MS = 1000;
+
 // The start-note picker stays inside a comfortable singing range, exactly like
 // the desktop app. Every exercise is still clamped to the 88-key piano.
 export const EXERCISE_START_MIN_MIDI = 36; // C2
